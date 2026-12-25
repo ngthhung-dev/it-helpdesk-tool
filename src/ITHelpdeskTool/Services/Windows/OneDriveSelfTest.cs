@@ -1,3 +1,5 @@
+using System.IO;
+using System.Net.Http;
 using ITHelpdeskTool.Services.Policy;
 using Microsoft.Win32;
 using static ITHelpdeskTool.Services.SelfTestKit;
@@ -84,12 +86,36 @@ public static class OneDriveSelfTest
             }
         });
 
-        // Máy test có thể không có OneDrive / không có explorer: chỉ cần có kết luận rõ, không treo, không ném lỗi
+        // Chưa cài thì phải báo rõ; sau đó cài OneDrive thật (bộ cài Microsoft, cho cả máy) rồi đặt lại
+        await t.Do("onedrive.reset.missing", async () =>
+        {
+            if (OneDriveService.FindExe() is not null) return "máy đã có OneDrive — bỏ qua";
+            var r = await OneDriveService.ResetAsync(L, CancellationToken.None);
+            Check(!r.Ok && r.Message.Contains("chưa cài"), r.Message);
+            return r.Message;
+        });
+
+        await t.Do("onedrive.install", async () =>
+        {
+            if (OneDriveService.FindExe() is { } had) return had;
+            var setup = Path.Combine(Path.GetTempPath(), "OneDriveSetup.exe");
+            using (var http = new HttpClient { Timeout = TimeSpan.FromMinutes(3) })
+                await File.WriteAllBytesAsync(setup, await http.GetByteArrayAsync("https://go.microsoft.com/fwlink/?linkid=844652"));
+            using var cts = new CancellationTokenSource(TimeSpan.FromMinutes(4));
+            var r = await ProcessRunner.ConsoleAsync(setup, "/silent /allusers", cts.Token);
+            Check(OneDriveService.FindExe() is not null, $"cài xong không thấy OneDrive.exe (mã {r.ExitCode})");
+            return $"mã {r.ExitCode} · {OneDriveService.FindExe()}";
+        });
+
         await t.Do("onedrive.reset", async () =>
         {
+            All();
+            using var tok = ActiveUser.PrimaryToken(unelevated: true);
             var r = await OneDriveService.ResetAsync(L, CancellationToken.None);
-            Check(r.Message.Length > 0 && (OneDriveService.FindExe() is not null || !r.Ok), r.Message);
-            return $"ok={r.Ok} {r.Message} · {All()}";
+            var c = await OneDriveService.CheckAsync(L, CancellationToken.None);
+            var detail = $"token explorer={tok is not null} · {r.Message} · {c.Message} · {All()}";
+            Check(r.Ok, detail);
+            return detail;
         });
 
         return await t.ToFileAsync(path);
