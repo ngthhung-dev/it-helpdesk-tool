@@ -160,14 +160,14 @@ public static class OneDriveService
         log($"> \"{exe}\" /reset (quyền thường của {ActiveUser.Name})");
         using (var limit = CancellationTokenSource.CreateLinkedTokenSource(ct))
         {
-            limit.CancelAfter(TimeSpan.FromMinutes(2));
+            limit.CancelAfter(TimeSpan.FromSeconds(30));   // sau khi đặt lại, tiến trình này thường ở lại làm OneDrive chứ không thoát
             try
             {
                 if (await ActiveUser.RunAsUserAsync($"\"{exe}\" /reset", ct: limit.Token, unelevated: true) is not { } code)
                     return OpResult.Fail($"Không chạy được OneDrive dưới tài khoản {ActiveUser.Name}. Thử nhấn Win+R và chạy: \"{exe}\" /reset");
                 log($"Mã thoát {code}");
             }
-            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { log("Lệnh đặt lại vẫn đang chạy sau 2 phút — không chờ thêm"); }
+            catch (OperationCanceledException) when (!ct.IsCancellationRequested) { log("Tiến trình OneDrive vẫn mở sau khi đặt lại — không chờ thêm"); }
         }
 
         // Bình thường OneDrive tự mở lại sau khi đặt lại; không thấy thì mở giúp
