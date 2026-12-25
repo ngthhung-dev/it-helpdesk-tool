@@ -20,6 +20,7 @@ public static class RepairService
     public const string GUpdate = "Windows Update & Store";
     public const string GNetwork = "Mạng";
     public const string GShell = "Giao diện & dịch vụ";
+    public const string GOneDrive = "OneDrive";
     public const string GBoot = "Ổ đĩa & khởi động";
 
     private static string Win => Environment.GetFolderPath(Environment.SpecialFolder.Windows);
@@ -56,6 +57,17 @@ public static class RepairService
             (log, p, ct) => RepairWmiAsync(log, ct)),
         new("startmenu", GShell, "Sửa Start menu / thanh tìm kiếm", "Đăng ký lại Start, Search và các thành phần giao diện của Windows.", "\uE8FC", false, "",
             (log, p, ct) => ReRegisterShellAsync(log, ct)),
+        new("onedrivecheck", GOneDrive, "Kiểm tra OneDrive có bị chặn không",
+            "OneDrive còn trên máy nhưng bấm không lên: tìm policy đang chặn, OneDrive có được cài và đang chạy không. Chỉ đọc, không sửa gì.", "\uE721", false, "",
+            (log, p, ct) => OneDriveService.CheckAsync(log, ct)),
+        new("onedriveunblock", GOneDrive, "Mở chặn OneDrive",
+            "Gỡ policy cấm OneDrive chạy (DisableFileSyncNGSC), giữ nguyên các chính sách OneDrive khác. Khởi động lại máy sau khi gỡ.", "\uE785", false,
+            "Xoá các giá trị đang chặn OneDrive của máy và của người đang đăng nhập (kể cả mục Policy “Tắt OneDrive” của app). Máy thuộc domain / Intune thì chính sách công ty có thể tự đặt lại.",
+            (log, p, ct) => OneDriveService.UnblockAsync(log, ct)),
+        new("onedrivereset", GOneDrive, "Đặt lại OneDrive",
+            "OneDrive.exe /reset — sửa lỗi OneDrive không mở, treo hoặc ngừng đồng bộ dù không bị chặn.", "\uE777", false,
+            "OneDrive sẽ đóng, xoá bộ đệm rồi đồng bộ lại từ đầu (có thể lâu). File trên máy và trên cloud vẫn giữ nguyên.",
+            (log, p, ct) => OneDriveService.ResetAsync(log, ct)),
         new("chkdsk", GBoot, "Quét lỗi ổ hệ thống", "chkdsk /scan — kiểm tra ổ C: khi đang chạy, không cần khởi động lại.", "\uEDA2", false, "",
             (log, p, ct) => ChkdskScanAsync(log, p, ct)),
         new("chkdskboot", GBoot, "Sửa lỗi ổ hệ thống khi khởi động", "Đánh dấu ổ C: để Windows quét và sửa lỗi ở lần khởi động tới.", "\uE7E8", true,

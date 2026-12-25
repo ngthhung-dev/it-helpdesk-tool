@@ -110,7 +110,12 @@ public sealed partial class PolicyViewModel : PageViewModel
 
     public override void OnNavigatedTo()
     {
-        if (_loaded) return;
+        if (_loaded)
+        {
+            // Policy có thể vừa đổi ở trang khác (vd Sửa lỗi Windows › Mở chặn OneDrive)
+            if (!IsBusy) _ = LoadStatesAsync();
+            return;
+        }
         _loaded = true;
         _ = LoadAsync();
         _ = LoadUsbAsync();

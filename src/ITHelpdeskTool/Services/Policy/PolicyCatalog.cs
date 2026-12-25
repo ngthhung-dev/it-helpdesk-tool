@@ -151,7 +151,7 @@ public static class PolicyCatalog
             "Không đồng bộ file lên OneDrive. File đã có trên máy vẫn giữ nguyên.",
             PolicyScope.Machine, PolicyEffect.Relogon,
             [new(@"SOFTWARE\Policies\Microsoft\Windows\OneDrive", "DisableFileSyncNGSC", 1)],
-            Warning: "Người đang dùng OneDrive để sao lưu Desktop/Documents sẽ dừng đồng bộ."),
+            Warning: "OneDrive sẽ không mở lên được nữa; người đang dùng để sao lưu Desktop/Documents sẽ dừng đồng bộ. Mở lại: tắt mục này, hoặc Sửa lỗi Windows › Mở chặn OneDrive."),
 
         // ===================== Đăng nhập & khoá máy =====================
         new("logon.hidelast", GroupLogon, "Không hiện tên người dùng cuối",
