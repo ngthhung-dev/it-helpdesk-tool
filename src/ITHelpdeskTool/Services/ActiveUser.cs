@@ -185,10 +185,11 @@ public static class ActiveUser
     /// <summary>
     /// Token của người đang đăng nhập (mượn từ explorer.exe của họ trong phiên này), dùng cho API cần "người dùng nào"
     /// như SHGetKnownFolderPath. Null khi app chạy đúng tài khoản người dùng (dùng token mặc định) hoặc không lấy được.
+    /// <paramref name="unelevated"/>: lấy cả khi app chạy đúng tài khoản người dùng — để mở chương trình không chịu quyền admin (OneDrive).
     /// </summary>
-    public static SafeAccessTokenHandle? OpenToken()
+    public static SafeAccessTokenHandle? OpenToken(bool unelevated = false)
     {
-        if (!IsOther) return null;
+        if (!IsOther && !unelevated) return null;
         var session = System.Diagnostics.Process.GetCurrentProcess().SessionId;
         foreach (var p in System.Diagnostics.Process.GetProcessesByName("explorer"))
         {
@@ -234,9 +235,9 @@ public static class ActiveUser
     /// Token chính (primary) của người đang đăng nhập để tạo tiến trình dưới tên họ. Lấy TRƯỚC khi tắt explorer.exe
     /// (token mượn từ explorer). Null khi app chạy đúng tài khoản người dùng hoặc không lấy được.
     /// </summary>
-    public static SafeAccessTokenHandle? PrimaryToken()
+    public static SafeAccessTokenHandle? PrimaryToken(bool unelevated = false)
     {
-        using var tok = OpenToken();
+        using var tok = OpenToken(unelevated);
         if (tok is null) return null;
         const uint MAXIMUM_ALLOWED = 0x02000000;
         return DuplicateTokenEx(tok, MAXIMUM_ALLOWED, IntPtr.Zero, 2 /*SecurityImpersonation*/, 1 /*TokenPrimary*/, out var primary) ? primary : null;
@@ -265,9 +266,9 @@ public static class ActiveUser
     /// Chạy lệnh dưới tên người đang đăng nhập (quyền thường của họ, không nâng quyền) và chờ xong.
     /// Dùng cho bộ cài theo tài khoản (cài vào AppData của họ). Trả mã thoát, null nếu không chạy được.
     /// </summary>
-    public static async Task<int?> RunAsUserAsync(string commandLine, string? workDir = null, CancellationToken ct = default)
+    public static async Task<int?> RunAsUserAsync(string commandLine, string? workDir = null, CancellationToken ct = default, bool unelevated = false)
     {
-        using var token = PrimaryToken();
+        using var token = PrimaryToken(unelevated);
         if (token is null) return null;
         var si = new STARTUPINFO { cb = Marshal.SizeOf<STARTUPINFO>(), lpDesktop = @"winsta0\default" };
         const int LOGON_WITH_PROFILE = 1;

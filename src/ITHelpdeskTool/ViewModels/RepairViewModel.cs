@@ -53,9 +53,9 @@ public sealed partial class RepairViewModel : PageViewModel
 
     public RepairViewModel()
     {
-        // Xếp A→Z trong từng nhóm; riêng "File hệ thống" giữ đúng trình tự nên chạy (điểm khôi phục → DISM → SFC)
+        // Xếp A→Z trong từng nhóm; riêng "File hệ thống" và "OneDrive" giữ đúng trình tự nên chạy (điểm khôi phục → DISM → SFC; kiểm tra → mở chặn → đặt lại)
         Groups = All.GroupBy(t => t.Tool.Group)
-            .Select(g => new RepairGroup(g.Key, g.Key == "File hệ thống" ? g.ToList() : g.OrderByVi(t => t.Tool.Title).ToList())).ToList();
+            .Select(g => new RepairGroup(g.Key, g.Key is RepairService.GSystem or RepairService.GOneDrive ? g.ToList() : g.OrderByVi(t => t.Tool.Title).ToList())).ToList();
     }
 
     public override void OnNavigatedTo()
