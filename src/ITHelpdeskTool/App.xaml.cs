@@ -44,7 +44,7 @@ public partial class App : Application
 #if TEST_BUILD
         // Tự kiểm tra trên máy test: ITHelpdeskTool.exe --selftest sysconfig <kết quả.json> (chỉ có trong bản build kiểm thử)
         var ti = Array.FindIndex(e.Args, a => a.Equals("--selftest", StringComparison.OrdinalIgnoreCase));
-        if (ti >= 0 && ti + 2 < e.Args.Length && e.Args[ti + 1] is "sysconfig" or "policy" or "startup" or "power" or "tweaks" or "cleanup" or "uninstall" or "store" or "fonts" or "office" or "windows" or "storage" or "utilities" or "onedrive" or "ui")
+        if (ti >= 0 && ti + 2 < e.Args.Length && e.Args[ti + 1] is "sysconfig" or "policy" or "startup" or "power" or "tweaks" or "cleanup" or "uninstall" or "store" or "fonts" or "office" or "windows" or "storage" or "utilities" or "onedrive" or "wps" or "ui")
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             var which = e.Args[ti + 1];
@@ -69,6 +69,7 @@ public partial class App : Application
                         "storage" => await Services.Disk.StorageSelfTest.RunToFileAsync(outPath),
                         "utilities" => await Services.UtilitiesSelfTest.RunToFileAsync(outPath),
                         "onedrive" => await Services.Windows.OneDriveSelfTest.RunToFileAsync(outPath),
+                        "wps" => await Services.Tweaks.WpsSelfTest.RunToFileAsync(outPath),
                         "ui" => await Services.UiSelfTest.RunToFileAsync(outPath),
                         _ => await Services.SysConfig.SysConfigSelfTest.RunToFileAsync(outPath),
                     };
