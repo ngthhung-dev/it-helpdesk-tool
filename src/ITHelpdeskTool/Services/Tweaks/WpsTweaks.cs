@@ -131,6 +131,51 @@ public sealed class WpsBlock(string category, string[]? exes, string? tasks = nu
     }
 }
 
+/// <summary>
+/// Tắt hộp "Saved successfully – Unlock … WPS Pro+" sau khi lưu file. Hộp do thư viện riêng koperationdocstrategy.dll hiện
+/// (chạy trong wps.exe nên không chặn bằng tường lửa được) → đổi tên thư viện để WPS không nạp; bỏ tweak thì đổi tên lại.
+/// </summary>
+public sealed class WpsSavePopup : ICustomTweak
+{
+    private const string Dll = @"addons\koperationdocstrategy\koperationdocstrategy.dll";
+    internal const string OffSuffix = ".ithd-off";
+
+    /// <summary>Đường dẫn gốc của thư viện trong mỗi bản WPS đang cài (còn nguyên hoặc đã đổi tên).</summary>
+    internal static List<string> Libraries() => WpsEnv.ExeFiles()
+        .Where(f => Path.GetFileName(f).Equals("wps.exe", StringComparison.OrdinalIgnoreCase))
+        .Select(f => Path.Combine(Path.GetDirectoryName(f)!, Dll))
+        .Distinct(StringComparer.OrdinalIgnoreCase)
+        .Where(f => File.Exists(f) || File.Exists(f + OffSuffix)).ToList();
+
+    public bool IsAvailable() => Libraries().Count > 0;
+    public string UnavailableText => WpsEnv.Installed
+        ? "Bản WPS đang cài không có hộp này"
+        : $"Chưa cài WPS Office cho tài khoản {ActiveUser.Name}";
+
+    public bool IsOn() => Libraries() is { Count: > 0 } libs && libs.All(f => !File.Exists(f));
+
+    public Task<OpResult?> ApplyAsync(bool on)
+    {
+        var errors = new List<string>();
+        foreach (var f in Libraries())
+        {
+            try
+            {
+                var off = f + OffSuffix;
+                // Đổi tên được cả khi WPS đang mở; bản đang mở vẫn dùng thư viện cũ tới khi đóng
+                if (on) { if (File.Exists(f)) File.Move(f, off, overwrite: true); }
+                else if (File.Exists(off))
+                {
+                    if (File.Exists(f)) File.Delete(off);   // WPS đã tự cài lại bản mới hơn
+                    else File.Move(off, f);
+                }
+            }
+            catch (Exception ex) { errors.Add(ex.Message); }
+        }
+        return Task.FromResult(errors.Count == 0 ? null : OpResult.Fail($"WPS – hộp mời mua khi lưu: {string.Join("; ", errors.Take(3))}"));
+    }
+}
+
 /// <summary>Tìm bản WPS Office đã cài, luật tường lửa, tác vụ, mục khởi động… của người đang đăng nhập.</summary>
 public static class WpsEnv
 {

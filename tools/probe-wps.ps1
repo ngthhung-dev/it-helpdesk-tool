@@ -1,27 +1,36 @@
-# Doc thanh phan koperationdocstrategy\ksavepopup cua WPS (hop "Saved successfully ... WPS Pro+").
+# Mo WPS that, sua va Ctrl+S khi con / da doi ten koperationdocstrategy.dll: thu vien co duoc nap khong, luu co duoc khong.
 $ErrorActionPreference = 'Continue'
+New-Item -ItemType Directory shots -Force | Out-Null
 $p = Start-Process winget -ArgumentList 'install','--id','Kingsoft.WPSOffice','-e','--silent','--accept-package-agreements','--accept-source-agreements','--disable-interactivity' -PassThru -NoNewWindow -RedirectStandardOutput "$env:TEMP\w.txt"
 if (-not $p.WaitForExit(600000)) { taskkill /T /F /PID $p.Id | Out-Null; 'winget qua 10 phut' }
+Add-Type -AssemblyName System.Windows.Forms, System.Drawing
+Add-Type 'using System; using System.Runtime.InteropServices; public static class U { [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h); [DllImport("user32.dll")] public static extern bool ShowWindow(IntPtr h, int n); }'
+function Shot($n) { $b = [Windows.Forms.Screen]::PrimaryScreen.Bounds; $m = New-Object Drawing.Bitmap $b.Width, $b.Height; $g = [Drawing.Graphics]::FromImage($m); $g.CopyFromScreen($b.Location, [Drawing.Point]::Empty, $b.Size); $m.Save("$PWD\shots\$n.png"); $g.Dispose(); $m.Dispose() }
 $ad = (Get-ChildItem "$env:LOCALAPPDATA\Kingsoft\WPS Office" -Recurse -Directory -Filter addons | Select-Object -First 1).FullName
-$o6 = Split-Path $ad
-foreach ($n in 'koperationdocstrategy','koperationstrategy') {
-  "== $n"
-  $d = Join-Path $ad $n
-  Get-ChildItem $d -Recurse -File | Where-Object { $_.FullName -notmatch '\.(png|svg|gif|webp|woff2?)$' } | Select-Object -First 90 | ForEach-Object { "$($_.FullName.Substring($d.Length)) $($_.Length)" }
+$dll = "$ad\koperationdocstrategy\koperationdocstrategy.dll"
+$exe = "$(Split-Path $ad)\wps.exe"
+function Try-Save($tag) {
+  "== $tag"
+  $f = "$env:TEMP\$tag.rtf"; Set-Content $f '{\rtf1 Xin chao\par}' -Encoding ascii
+  $h0 = (Get-FileHash $f).Hash
+  Start-Process $exe -ArgumentList "`"$f`""
+  Start-Sleep 20
+  $w = Get-Process wps -ErrorAction SilentlyContinue | Where-Object MainWindowHandle -ne 0 | Select-Object -First 1
+  "cua so: $($w.Id) '$($w.MainWindowTitle)'"
+  if ($w) { [U]::ShowWindow($w.MainWindowHandle, 3) | Out-Null; [U]::SetForegroundWindow($w.MainWindowHandle) | Out-Null }
+  Start-Sleep 1; Shot "$tag-1"
+  [Windows.Forms.SendKeys]::SendWait('{ESC}'); Start-Sleep 1
+  foreach ($i in 1..3) { [Windows.Forms.SendKeys]::SendWait("dong $i "); Start-Sleep 1; [Windows.Forms.SendKeys]::SendWait('^s'); Start-Sleep 5 }
+  Shot "$tag-2"
+  "file da doi sau khi luu: $((Get-FileHash $f).Hash -ne $h0), kich thuoc $((Get-Item $f).Length)"
+  $mods = Get-Process wps -ErrorAction SilentlyContinue | ForEach-Object { try { $_.Modules.ModuleName } catch { } } | Where-Object { $_ -match 'koperation' } | Select-Object -Unique
+  "module koperation*: $($mods -join ', ')"
+  "wps con song: $(@(Get-Process wps -ErrorAction SilentlyContinue).Count)"
+  Get-Process | Where-Object { $_.Path -like '*Kingsoft*' } | Stop-Process -Force -ErrorAction SilentlyContinue
+  Start-Sleep 3
 }
-$pop = "$ad\koperationdocstrategy\mui\default\html\ksavepopup"
-"== index"; Get-ChildItem $pop -Recurse -Filter *.html | ForEach-Object { $_.FullName; (Get-Content $_.FullName -Raw) }
-"== app.js"
-$js = Get-Content "$pop\js\app.js" -Raw
-for ($i = 0; $i -lt $js.Length; $i += 700) { $js.Substring($i, [Math]::Min(700, $js.Length - $i)) }
-"== chuoi dll"
-$dll = Get-ChildItem "$ad\koperationdocstrategy" -Filter *.dll | Select-Object -First 1
-$b = [IO.File]::ReadAllBytes($dll.FullName)
-$t = [Text.Encoding]::ASCII.GetString($b) + "`n" + [Text.Encoding]::Unicode.GetString($b) + "`n" + [Text.Encoding]::Unicode.GetString($b, 1, $b.Length - 2)
-[regex]::Matches($t, '[\x20-\x7e]{5,200}') | ForEach-Object Value | Where-Object { $_ -match 'popup|savep|strategy|registry|Software|html|enable|disable|switch|interval|config|http|limit|frequen' } | Select-Object -Unique -First 260
-"== ai nap dll nay"
-Get-ChildItem $o6 -Recurse -Include *.dll,*.exe,*.cfg,*.xml,*.json,*.ini,*.kuip | Where-Object Length -lt 200MB | ForEach-Object {
-  $x = [IO.File]::ReadAllBytes($_.FullName); $s = [ReadOnlySpan[byte]]
-  $a = [Text.Encoding]::Latin1.GetString($x)
-  if ($a.Contains('koperationdocstrategy') -or $a.Contains("k`0o`0p`0e`0r`0a`0t`0i`0o`0n`0d`0o`0c`0s`0t`0r`0a`0t`0e`0g`0y")) { $_.FullName.Substring($o6.Length) }
-}
+Try-Save 'truoc'
+Rename-Item $dll "$dll.ithd-off"
+Try-Save 'sau'
+"dll co tu quay lai: $(Test-Path $dll)"
+Get-WinEvent -FilterHashtable @{LogName='Application'; ProviderName='Application Error'} -MaxEvents 5 -ErrorAction SilentlyContinue | ForEach-Object { ($_.Message -split "`n")[0] }
