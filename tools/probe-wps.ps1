@@ -1,39 +1,27 @@
-# Tim thanh phan WPS hien hop "Saved successfully / Unlock 350+ ... WPS Pro+" khi luu file.
+# Doc thanh phan koperationdocstrategy\ksavepopup cua WPS (hop "Saved successfully ... WPS Pro+").
 $ErrorActionPreference = 'Continue'
-winget source update 2>&1 | Out-Null
-$sw = [Diagnostics.Stopwatch]::StartNew()
 $p = Start-Process winget -ArgumentList 'install','--id','Kingsoft.WPSOffice','-e','--silent','--accept-package-agreements','--accept-source-agreements','--disable-interactivity' -PassThru -NoNewWindow -RedirectStandardOutput "$env:TEMP\w.txt"
-if (-not $p.WaitForExit(600000)) { taskkill /T /F /PID $p.Id | Out-Null; "winget qua 10 phut" }
-"winget ma $($p.ExitCode) sau $([int]$sw.Elapsed.TotalSeconds)s"
-$roots = "$env:LOCALAPPDATA\Kingsoft\WPS Office", "${env:ProgramFiles(x86)}\Kingsoft\WPS Office", "$env:ProgramFiles\Kingsoft\WPS Office", "$env:ProgramFiles\WPS Office", "${env:ProgramFiles(x86)}\WPS Office" | Where-Object { Test-Path $_ }
-"roots: $($roots -join ' | ')"
-if (-not $roots) { Get-Content "$env:TEMP\w.txt" -Tail 15; return }
-$files = Get-ChildItem $roots -Recurse -File
-"so file $($files.Count)"
-"== addons"
-$add = Get-ChildItem $roots -Recurse -Directory -Filter addons | Select-Object -First 1
-"$($add.FullName)"
-(Get-ChildItem $add.FullName -Directory).Name -join ', '
-"== chuoi trong file"
-Add-Type @"
-using System; using System.IO; using System.Text; using System.Collections.Generic;
-public static class S { 
-  public static string Find(string f, string[] pats) {
-    byte[] b; try { b = File.ReadAllBytes(f); } catch { return null; }
-    var span = new ReadOnlySpan<byte>(b); var r = new List<string>();
-    foreach (var p in pats) { int i = span.IndexOf(Encoding.ASCII.GetBytes(p)); string k = "a"; if (i < 0) { i = span.IndexOf(Encoding.Unicode.GetBytes(p)); k = "u"; }
-      if (i < 0) { i = span.IndexOf(Encoding.BigEndianUnicode.GetBytes(p)); k = "be"; }
-      if (i >= 0) r.Add(p + "@" + k + i); }
-    return r.Count == 0 ? null : string.Join("; ", r);
-  } }
-"@
-$pats = 'Saved successfully','powerful features','work smarter','view your rights','350+','savesuccess','save_success','SaveSuccess','savetip','saveguide','WPS Pro+'
-foreach ($f in $files | Where-Object { $_.Length -lt 300MB }) {
-  $m = [S]::Find($f.FullName, $pats)
-  if ($m) { "$($f.FullName.Substring($roots[0].Length)) [$($f.Length)] $m" }
+if (-not $p.WaitForExit(600000)) { taskkill /T /F /PID $p.Id | Out-Null; 'winget qua 10 phut' }
+$ad = (Get-ChildItem "$env:LOCALAPPDATA\Kingsoft\WPS Office" -Recurse -Directory -Filter addons | Select-Object -First 1).FullName
+$o6 = Split-Path $ad
+foreach ($n in 'koperationdocstrategy','koperationstrategy') {
+  "== $n"
+  $d = Join-Path $ad $n
+  Get-ChildItem $d -Recurse -File | Where-Object { $_.FullName -notmatch '\.(png|svg|gif|webp|woff2?)$' } | Select-Object -First 90 | ForEach-Object { "$($_.FullName.Substring($d.Length)) $($_.Length)" }
 }
-"== file cau hinh"
-$files | Where-Object { $_.Name -match '\.(ini|cfg|json|xml)$' -and $_.FullName -match 'cfgs|promo|pay|vip|guide|popup|tips' } | Select-Object -First 60 | ForEach-Object { "$($_.FullName.Substring($roots[0].Length)) $($_.Length)" }
-foreach ($n in 'oem.ini','setup.cfg','product.dat') { $files | Where-Object Name -eq $n | Select-Object -First 1 | ForEach-Object { "--- $($_.FullName)"; Get-Content $_.FullName -TotalCount 60 } }
-"== registry"
-reg query "HKCU\Software\Kingsoft\Office\6.0" /s 2>$null | Select-Object -First 120
+$pop = "$ad\koperationdocstrategy\mui\default\html\ksavepopup"
+"== index"; Get-ChildItem $pop -Recurse -Filter *.html | ForEach-Object { $_.FullName; (Get-Content $_.FullName -Raw) }
+"== app.js"
+$js = Get-Content "$pop\js\app.js" -Raw
+for ($i = 0; $i -lt $js.Length; $i += 700) { $js.Substring($i, [Math]::Min(700, $js.Length - $i)) }
+"== chuoi dll"
+$dll = Get-ChildItem "$ad\koperationdocstrategy" -Filter *.dll | Select-Object -First 1
+$b = [IO.File]::ReadAllBytes($dll.FullName)
+$t = [Text.Encoding]::ASCII.GetString($b) + "`n" + [Text.Encoding]::Unicode.GetString($b) + "`n" + [Text.Encoding]::Unicode.GetString($b, 1, $b.Length - 2)
+[regex]::Matches($t, '[\x20-\x7e]{5,200}') | ForEach-Object Value | Where-Object { $_ -match 'popup|savep|strategy|registry|Software|html|enable|disable|switch|interval|config|http|limit|frequen' } | Select-Object -Unique -First 260
+"== ai nap dll nay"
+Get-ChildItem $o6 -Recurse -Include *.dll,*.exe,*.cfg,*.xml,*.json,*.ini,*.kuip | Where-Object Length -lt 200MB | ForEach-Object {
+  $x = [IO.File]::ReadAllBytes($_.FullName); $s = [ReadOnlySpan[byte]]
+  $a = [Text.Encoding]::Latin1.GetString($x)
+  if ($a.Contains('koperationdocstrategy') -or $a.Contains("k`0o`0p`0e`0r`0a`0t`0i`0o`0n`0d`0o`0c`0s`0t`0r`0a`0t`0e`0g`0y")) { $_.FullName.Substring($o6.Length) }
+}
